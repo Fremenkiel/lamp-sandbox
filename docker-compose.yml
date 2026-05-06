@@ -1,0 +1,146 @@
+# LAMP sandbox — 5 PHP versions, shared MySQL, phpMyAdmin, Mailpit, Redis.
+# All PHP containers share the same MySQL/Mailpit/Redis backends.
+
+x-php-common: &php-common
+  build:
+    context: ./docker/php
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  environment:
+    XDEBUG_MODE: "${XDEBUG_MODE:-off}"
+    XDEBUG_IDEKEY: "${XDEBUG_IDEKEY:-nvim}"
+    XDEBUG_CLIENT_HOST: host.docker.internal
+    XDEBUG_CLIENT_PORT: "9003"
+  extra_hosts:
+    # Lets Xdebug reach the host on Linux (no-op on macOS, where it's auto).
+    - "host.docker.internal:host-gateway"
+  depends_on:
+    - mysql
+    - mailpit
+    - redis
+
+services:
+
+  php74:
+    <<: *php-common
+    build:
+      context: ./docker/php
+      args: { PHP_VERSION: "7.4" }
+    container_name: sandbox-php74
+    ports:
+      - "8074:80"
+      - "18074:443"
+    volumes:
+      - ./sites:/var/www/sites:cached
+      - ./certs:/certs:ro
+      - ./logs/74:/var/log/apache2
+
+  php81:
+    <<: *php-common
+    build:
+      context: ./docker/php
+      args: { PHP_VERSION: "8.1" }
+    container_name: sandbox-php81
+    ports:
+      - "8081:80"
+      - "18081:443"
+    volumes:
+      - ./sites:/var/www/sites:cached
+      - ./certs:/certs:ro
+      - ./logs/81:/var/log/apache2
+
+  php82:
+    <<: *php-common
+    build:
+      context: ./docker/php
+      args: { PHP_VERSION: "8.2" }
+    container_name: sandbox-php82
+    ports:
+      - "8082:80"
+      - "18082:443"
+    volumes:
+      - ./sites:/var/www/sites:cached
+      - ./certs:/certs:ro
+      - ./logs/82:/var/log/apache2
+
+  php83:
+    <<: *php-common
+    build:
+      context: ./docker/php
+      args: { PHP_VERSION: "8.3" }
+    container_name: sandbox-php83
+    ports:
+      - "8083:80"
+      - "18083:443"
+    volumes:
+      - ./sites:/var/www/sites:cached
+      - ./certs:/certs:ro
+      - ./logs/83:/var/log/apache2
+
+  php84:
+    <<: *php-common
+    build:
+      context: ./docker/php
+      args: { PHP_VERSION: "8.4" }
+    container_name: sandbox-php84
+    ports:
+      - "8084:80"
+      - "18084:443"
+    volumes:
+      - ./sites:/var/www/sites:cached
+      - ./certs:/certs:ro
+      - ./logs/84:/var/log/apache2
+
+  mysql:
+    image: mysql:8.0
+    container_name: sandbox-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-root}"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=caching_sha2_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # Per-site DB+user auto-seed on first init.
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+      # Mounted again so the init script can scan ./sites/ for directory names.
+      - ./sites:/sites-mount:ro
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: sandbox-phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      UPLOAD_LIMIT: 256M
+    ports:
+      - "8080:80"
+    depends_on:
+      - mysql
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: sandbox-mailpit
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - "8025:8025"   # Web UI
+      - "1025:1025"   # SMTP (also reachable internally as mailpit:1025)
+
+  redis:
+    image: redis:7-alpine
+    container_name: sandbox-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+
+volumes:
+  mysql_data:

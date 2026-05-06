@@ -1,0 +1,25 @@
+# Local-only secrets / overrides
+.env
+
+# Certs (generated locally; mkcert overrides go here too)
+certs/*
+!certs/.gitkeep
+
+# Apache + PHP logs (bind-mounted from containers)
+logs/*/*.log
+logs/*/error.log
+logs/*/access.log
+logs/*/php_error.log
+logs/*/xdebug.log
+!logs/*/.gitkeep
+
+# User-added sites — keep `example` only, ignore everything else.
+sites/*
+!sites/example/
+!sites/.gitkeep
+
+# Editor/OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp
