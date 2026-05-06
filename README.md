@@ -1,4 +1,4 @@
-# php-sandbox
+# lamp-sandbox
 
 Docker-based LAMP sandbox for testing PHP version upgrades and debugging WordPress / legacy PHP sites locally on macOS.
 
